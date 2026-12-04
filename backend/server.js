@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const db = require('./db');
 
 const app = express();
 const PORT = 3001;
@@ -7,11 +8,9 @@ const PORT = 3001;
 app.use(cors());
 app.use(express.json());
 
-let itens = [];
-let proximoId = 1;
-
 // READ - listar todos os itens
 app.get('/itens', (req, res) => {
+  const itens = db.prepare('SELECT id, nome FROM itens ORDER BY id').all();
   res.json(itens);
 });
 
@@ -23,10 +22,8 @@ app.post('/itens', (req, res) => {
     return res.status(400).json({ erro: 'O campo nome é obrigatório.' });
   }
 
-  const novoItem = { id: proximoId++, nome };
-  itens.push(novoItem);
-
-  res.status(201).json(novoItem);
+  const resultado = db.prepare('INSERT INTO itens (nome) VALUES (?)').run(nome);
+  res.status(201).json({ id: resultado.lastInsertRowid, nome });
 });
 
 // UPDATE - atualizar item pelo id
@@ -38,29 +35,26 @@ app.put('/itens/:id', (req, res) => {
     return res.status(400).json({ erro: 'O campo nome é obrigatório.' });
   }
 
-  const item = itens.find((i) => i.id === id);
-  if (!item) {
+  const resultado = db.prepare('UPDATE itens SET nome = ? WHERE id = ?').run(nome, id);
+  if (resultado.changes === 0) {
     return res.status(404).json({ erro: 'Item não encontrado.' });
   }
 
-  item.nome = nome;
-  res.json(item);
+  res.json({ id, nome });
 });
 
 // DELETE - remover item pelo id
 app.delete('/itens/:id', (req, res) => {
   const id = Number(req.params.id);
-  const index = itens.findIndex((i) => i.id === id);
+  const resultado = db.prepare('DELETE FROM itens WHERE id = ?').run(id);
 
-  if (index === -1) {
+  if (resultado.changes === 0) {
     return res.status(404).json({ erro: 'Item não encontrado.' });
   }
 
-  itens.splice(index, 1);
   res.status(204).send();
 });
 
 app.listen(PORT, () => {
   console.log(`API rodando em http://localhost:${PORT}`);
 });
-
